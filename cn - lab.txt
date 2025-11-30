@@ -1,0 +1,446 @@
+stop and wait
+// gcc stopwait.c -o stopwait && ./stopwait
+#include <stdio.h>
+
+int receiver(int seq, char *data, int expected) {
+    if (seq == expected) {
+        printf("[R] Received frame seq=%d, deliver '%s'\n", seq, data);
+        printf("[R] Send ACK %d\n", seq);
+        return seq;              // correct ACK
+    }
+    printf("[R] Duplicate frame, resend ACK %d\n", 1 - expected);
+    return 1 - expected;         // resend old ACK
+}
+
+int main() {
+    char *msgs[] = {"Hello", "World", "StopWait"};
+    int seq = 0, expected = 0, ack;
+
+    for (int i = 0; i < 3; i++) {
+        printf("\n[S] Send frame seq=%d data='%s'\n", seq, msgs[i]);
+        ack = receiver(seq, msgs[i], expected);
+
+        while (ack != seq) {     // incorrect ack -> resend
+            printf("[S] Wrong ACK %d, resend seq=%d\n", ack, seq);
+            ack = receiver(seq, msgs[i], expected);
+        }
+        printf("[S] Correct ACK %d, continue\n", ack);
+        expected = 1 - expected; // receiver next expected
+        seq = 1 - seq;           // toggle
+    }
+    return 0;
+}
+
+CRC:
+#include <stdio.h>
+#include <string.h>
+
+int main() {
+    char data[50], gen[50], temp[50], codeword[50];
+    int data_len, gen_len, i, j;
+
+    // Input
+    printf("Enter Data Bits: ");
+    scanf("%s", data);
+
+    printf("Enter Generator Bits: ");
+    scanf("%s", gen);
+
+    data_len = strlen(data);
+    gen_len = strlen(gen);
+
+    // Copy data to temp and append zeros
+    strcpy(temp, data);
+    for (i = 0; i < gen_len - 1; i++)
+        strcat(temp, "0");
+
+    // Make a copy for division
+    strcpy(codeword, temp);
+
+    // ---- MODULO-2 DIVISION ----
+    for (i = 0; i <= strlen(temp) - gen_len; i++) {
+        if (codeword[i] == '1') {   
+            // XOR operation
+            for (j = 0; j < gen_len; j++) {
+                codeword[i + j] = (codeword[i + j] == gen[j]) ? '0' : '1';
+            }
+        }
+    }
+
+    // Remainder = last (gen_len - 1) bits
+    printf("\nCRC Remainder: ");
+    for (i = strlen(temp) - gen_len + 1; i < strlen(temp); i++)
+        printf("%c", codeword[i]);
+
+    // Final transmitted codeword
+    printf("\nTransmitted Codeword: %s", data);
+    for (i = strlen(temp) - gen_len + 1; i < strlen(temp); i++)
+        printf("%c", codeword[i]);
+
+    printf("\n");
+
+    return 0;
+}
+
+Sliding window:
+#include <stdio.h>
+
+int main() {
+    int n, window, i;
+
+    printf("Enter number of frames to send: ");
+    scanf("%d", &n);
+
+    printf("Enter window size: ");
+    scanf("%d", &window);
+
+    int sent = 0;
+
+    while (sent < n) {
+        printf("\nSender: Sending frames ");
+
+        // Send frames equal to window size
+        for (i = sent; i < sent + window && i < n; i++) {
+            printf("%d ", i);
+        }
+
+        // Simulate ACK
+        printf("\nReceiver: ACK received for frames ");
+        for (i = sent; i < sent + window && i < n; i++) {
+            printf("%d ", i);
+        }
+
+        // Move the window
+        sent += window;
+        printf("\nWindow slides forward...\n");
+    }
+
+    printf("\nAll frames sent successfully!\n");
+    return 0;
+}
+
+Distance vector routing:
+#include <stdio.h>
+#define INF 999
+#define V 4
+
+int main() {
+    int graph[V][V] = {
+        {0, 2, INF, 1},
+        {2, 0, 3, INF},
+        {INF, 3, 0, 4},
+        {1, INF, 4, 0}
+    };
+
+    int dist[V][V];
+    int i, j, k, updated;
+
+    for (i = 0; i < V; i++)
+        for (j = 0; j < V; j++)
+            dist[i][j] = graph[i][j];
+
+    do {
+        updated = 0;
+        for (i = 0; i < V; i++)
+            for (j = 0; j < V; j++)
+                for (k = 0; k < V; k++)
+                    if (dist[i][j] > dist[i][k] + dist[k][j]) {
+                        dist[i][j] = dist[i][k] + dist[k][j];
+                        updated = 1;
+                    }
+    } while (updated);
+
+    printf("Shortest Distance Table:\n");
+    for (i = 0; i < V; i++) {
+        for (j = 0; j < V; j++)
+            printf("%d\t", dist[i][j]);
+        printf("\n");
+    }
+
+    return 0;
+}
+
+trace route:
+import platform
+import os
+
+host = input("Enter host to traceroute: ")
+
+os_name = platform.system().lower()
+
+if "windows" in os_name:
+    cmd = f"tracert -d {host}"
+else:
+    cmd = f"traceroute -n {host}"
+
+print(f"\nRunning: {cmd}\n")
+os.system(cmd)
+
+ping command:
+import os
+import platform
+
+host = input("Enter host to ping: ")
+
+os_name = platform.system().lower()
+
+# Windows ping command uses "-n"
+# Linux/Mac ping command uses "-c"
+if "windows" in os_name:
+    cmd = f"ping -n 4 {host}"
+else:
+    cmd = f"ping -c 4 {host}"
+
+print(f"\nRunning: {cmd}\n")
+os.system(cmd)
+
+Echo server and client
+import socket
+
+server = socket.socket()
+server.bind(("localhost", 5000))
+server.listen(1)
+
+print("Server waiting...")
+conn, addr = server.accept()
+print("Connected:", addr)
+
+while True:
+    data = conn.recv(1024).decode()
+    if not data:
+        break
+    print("Received:", data)
+    conn.send(data.encode())  # echo back
+
+conn.close()
+server.close()
+
+import socket
+
+client = socket.socket()
+client.connect(("localhost", 5000))
+
+msg = input("Enter message: ")
+client.send(msg.encode())
+
+reply = client.recv(1024).decode()
+print("Echo from server:", reply)
+
+client.close()
+Echo client
+
+ip :
+#include <stdio.h>
+#include <math.h>
+
+int main() {
+    char ip[20];
+    int first, subnet, maskBits, newMaskBits;
+    unsigned int mask;
+
+    printf("Enter IP: ");
+    scanf("%s", ip);
+
+    sscanf(ip, "%d", &first);
+
+    if (first <= 127)      maskBits = 8;
+    else if (first <= 191) maskBits = 16;
+    else                  maskBits = 24;
+
+    printf("Enter subnet bits: ");
+    scanf("%d", &subnet);
+
+    newMaskBits = maskBits + subnet;
+    mask = 0xFFFFFFFF << (32 - newMaskBits);
+
+    printf("Class: %c\n", first<=127?'A':first<=191?'B':'C');
+    printf("Subnet Mask: %u.%u.%u.%u\n",
+          (mask>>24)&255, (mask>>16)&255, (mask>>8)&255, mask&255);
+
+    return 0;
+}
+
+
+Hamming code:
+#include <stdio.h>
+#include <math.h>
+
+/Function to calculate parity bits/
+void generateHammingCode(int dataBits[], int m, int hammingCode[]) {
+    int r = 0, i, j, k;
+
+    /Find number of redundant bits/
+    while ((1 << r) < (m + r + 1)) {
+        r++;
+    }
+
+    int n = m + r; // total length
+
+    /* Initialize hamming code with -1 (to mark parity positions)*/
+    k = 0;
+    for (i = 1; i <= n; i++) {
+        if ((i & (i - 1)) == 0) { // parity positions: powers of 2
+            hammingCode[i] = -1;
+        } else {
+            hammingCode[i] = dataBits[k++];
+        }
+    }
+
+    /* Calculate parity bits*/
+    for (i = 0; i < r; i++) {
+        int pos = 1 << i;
+        int parity = 0;
+
+        for (j = pos; j <= n; j++) {
+            if (j & pos) {
+                if (hammingCode[j] != -1) {
+                    parity ^= hammingCode[j];
+                }
+            }
+        }
+        hammingCode[pos] = parity;
+    }
+
+    printf("\nGenerated Hamming Codeword: ");
+    for (i = n; i >= 1; i--) {
+        printf("%d", hammingCode[i]);
+    }
+    printf("\n");
+}
+
+/* Function to detect and correct error*/
+void detectAndCorrect(int hammingCode[], int n) {
+    int r = log2(n) + 1, i, j;
+    int errorPos = 0;
+
+    /* Check parity bits*/
+    for (i = 0; i < r; i++) {
+        int pos = 1 << i;
+        int parity = 0;
+
+        for (j = pos; j <= n; j++) {
+            if (j & pos) {
+                parity ^= hammingCode[j];
+            }
+        }
+
+        if (parity != 0) {
+            errorPos += pos;
+        }
+    }
+
+    if (errorPos == 0) {
+        printf("\nNo error detected.\n");
+    } else {
+        printf("\nError detected at position: %d\n", errorPos);
+
+        /* Correct the error*/
+        hammingCode[errorPos] ^= 1;
+        printf("Corrected Hamming Codeword: ");
+        for (i = n; i >= 1; i--) {
+            printf("%d", hammingCode[i]);
+        }
+        printf("\n");
+    }
+}
+
+int main() {
+    int m, i, n;
+    int dataBits[20], hammingCode[50];
+
+    printf("Enter number of data bits: ");
+    scanf("%d", &m);
+
+    printf("Enter data bits (LSB first): ");
+    for (i = 0; i < m; i++) {
+        scanf("%d", &dataBits[i]);
+    }
+
+    /* Generate Hamming Code*/
+    generateHammingCode(dataBits, m, hammingCode);
+
+    /* Calculate total length (data + parity bits)*/
+    int r = 0;
+    while ((1 << r) < (m + r + 1)) r++;
+    n = m + r;
+
+    /* Introduce error manually*/
+    int pos;
+    printf("\nEnter error position (0 for no error): ");
+    scanf("%d", &pos);
+
+    if (pos != 0 && pos <= n) {
+        hammingCode[pos] ^= 1; // flip bit at error position
+        printf("Erroneous Hamming Codeword: ");
+        for (i = n; i >= 1; i--) {
+            printf("%d", hammingCode[i]);
+        }
+        printf("\n");
+    }
+
+    /* Detect and correct*/
+    detectAndCorrect(hammingCode, n);
+
+    return 0;
+}
+
+Dikstras:
+#include <stdio.h>
+
+#define INF 9999
+#define MAX 10
+
+int main() {
+    int cost[MAX][MAX], distance[MAX], visited[MAX];
+    int n, source, i, j, min, next;
+
+    printf("Enter number of nodes: ");
+    scanf("%d", &n);
+
+    printf("Enter the cost adjacency matrix (999 for no link):\n");
+    for (i = 0; i < n; i++)
+        for (j = 0; j < n; j++)
+            scanf("%d", &cost[i][j]);
+
+    printf("Enter source node (0 to %d): ", n - 1);
+    scanf("%d", &source);
+
+    // Initialize
+    for (i = 0; i < n; i++) {
+        distance[i] = cost[source][i];
+        visited[i] = 0;
+    }
+
+    distance[source] = 0;
+    visited[source] = 1;
+
+    // Dijkstra Logic
+    for (i = 1; i < n; i++) {
+        min = INF;
+
+        // Find next minimum
+        for (j = 0; j < n; j++) {
+            if (!visited[j] && distance[j] < min) {
+                min = distance[j];
+                next = j;
+            }
+        }
+
+        visited[next] = 1;
+
+        // Update distances
+        for (j = 0; j < n; j++) {
+            if (!visited[j] && distance[next] + cost[next][j] < distance[j]) {
+                distance[j] = distance[next] + cost[next][j];
+            }
+        }
+    }
+
+    // Print results
+    printf("\nShortest distance from source %d:\n", source);
+    for (i = 0; i < n; i++) {
+        printf("To node %d = %d\n", i, distance[i]);
+    }
+
+    return 0;
+}
